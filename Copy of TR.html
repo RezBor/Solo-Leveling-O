@@ -1,0 +1,751 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dynamic Workout Planner & Assistant</title>
+    <style>
+        :root {
+            --primary: #2563eb;
+            --success: #16a34a;
+            --danger: #dc2626;
+            --accent: #eab308;
+            
+            /* Light Theme Configuration Defaults */
+            --bg-body: #f8fafc;
+            --bg-card: #ffffff;
+            --bg-input: #ffffff;
+            --bg-row: #f1f5f9;
+            --bg-editable: #e2e8f0;
+            --text-main: #1e293b;
+            --text-sub: #64748b;
+            --border-color: #cbd5e1;
+            --shadow: 0 4px 6px -1px rgba(0,0,0,0.1);
+        }
+
+        /* Dark Theme Property Overrides */
+        [data-theme="dark"] {
+            --bg-body: #0f172a;
+            --bg-card: #1e293b;
+            --bg-input: #334155;
+            --bg-row: #334155;
+            --bg-editable: #475569;
+            --text-main: #f8fafc;
+            --text-sub: #94a3b8;
+            --border-color: #475569;
+            --shadow: 0 4px 6px -1px rgba(0,0,0,0.5);
+        }
+
+        body {
+            font-family: system-ui, -apple-system, sans-serif;
+            background: var(--bg-body);
+            color: var(--text-main);
+            margin: 0;
+            padding: 20px;
+            transition: background 0.3s, color 0.3s;
+        }
+        
+        /* Two-Column Dashboard Layout */
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: 1fr 340px;
+            gap: 20px;
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        
+        .main-content {
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .sidebar {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+        
+        .header-section {
+            grid-column: 1 / -1;
+            position: relative;
+            text-align: center;
+            margin-bottom: 10px;
+        }
+
+        .theme-toggle-container {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .switch-label {
+            font-size: 13px;
+            font-weight: bold;
+            color: var(--text-sub);
+        }
+        .switch {
+            position: relative;
+            display: inline-block;
+            width: 50px;
+            height: 26px;
+        }
+        .switch input { opacity: 0; width: 0; height: 0; }
+        .slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background-color: #cbd5e1;
+            transition: .4s;
+            border-radius: 34px;
+        }
+        .slider:before {
+            position: absolute;
+            content: "☀️";
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+            height: 18px;
+            width: 18px;
+            left: 4px;
+            bottom: 4px;
+            background-color: white;
+            transition: .4s;
+            border-radius: 50%;
+        }
+        input:checked + .slider { background-color: var(--primary); }
+        input:checked + .slider:before { transform: translateX(24px); content: "🌙"; }
+
+        .card {
+            background: var(--bg-card);
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: var(--shadow);
+            margin-bottom: 20px;
+            transition: background 0.3s, box-shadow 0.3s;
+        }
+        
+        .sidebar .card {
+            margin-bottom: 0;
+        }
+        
+        .form-group { margin-bottom: 15px; }
+        label { display: block; font-weight: bold; margin-bottom: 5px; }
+        
+        input, select, textarea {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid var(--border-color);
+            background: var(--bg-input);
+            color: var(--text-main);
+            border-radius: 4px;
+            box-sizing: border-box;
+            transition: background 0.3s, color 0.3s, border 0.3s;
+        }
+        
+        .note-title-input {
+            margin-bottom: 8px;
+            font-weight: bold;
+        }
+        
+        textarea {
+            resize: vertical;
+            min-height: 100px;
+            font-family: inherit;
+            line-height: 1.5;
+            margin-bottom: 10px;
+        }
+
+        /* Notes History Feed Container */
+        .notes-history-container {
+            margin-top: 15px;
+            border-top: 1px solid var(--border-color);
+            padding-top: 15px;
+            max-height: 350px;
+            overflow-y: auto;
+        }
+        .notes-history-title {
+            font-size: 14px;
+            font-weight: bold;
+            margin-bottom: 10px;
+            color: var(--text-main);
+        }
+        .history-item {
+            background: var(--bg-row);
+            padding: 12px;
+            border-radius: 6px;
+            margin-bottom: 8px;
+            font-size: 13px;
+            position: relative;
+        }
+        .history-time {
+            font-size: 10px;
+            color: var(--text-sub);
+            display: block;
+            margin-bottom: 4px;
+            font-weight: bold;
+        }
+        .history-title-text {
+            font-size: 14px;
+            font-weight: bold;
+            margin-bottom: 4px;
+            color: var(--primary);
+        }
+        .history-text {
+            white-space: pre-wrap;
+            line-height: 1.4;
+            padding-right: 25px;
+        }
+        .btn-delete-note {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: transparent;
+            color: var(--danger);
+            padding: 2px;
+            font-size: 12px;
+            cursor: pointer;
+        }
+
+        .quote-box {
+            border-left: 4px solid var(--accent);
+            padding-left: 12px;
+            margin: 10px 0;
+            font-style: italic;
+        }
+        .quote-author {
+            display: block;
+            text-align: right;
+            font-size: 12px;
+            color: var(--text-sub);
+            margin-top: 5px;
+            font-weight: bold;
+        }
+
+        .exercise-input-row {
+            display: grid;
+            grid-template-columns: 2fr 1fr auto 1fr auto auto;
+            gap: 8px;
+            margin-bottom: 12px;
+            align-items: center;
+            background: var(--bg-row);
+            padding: 10px;
+            border-radius: 6px;
+            transition: background 0.3s;
+        }
+        .row-label { font-size: 13px; font-weight: 600; color: var(--text-sub); }
+        .btn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 15px; }
+        
+        button {
+            padding: 12px;
+            border: none;
+            border-radius: 4px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: opacity 0.2s;
+        }
+        button:hover { opacity: 0.9; }
+        
+        .btn-add-field { background: var(--success); color: white; margin-bottom: 15px; width: 100%; }
+        .btn-submit { background: var(--primary); color: white; width: 100%; }
+        .btn-clear { background: var(--danger); color: white; }
+        .btn-export { background: #475569; color: white; }
+        .btn-import { background: #0d9488; color: white; }
+        .btn-download-pdf { background: #9333ea; color: white; width: 100%; margin-bottom: 10px; font-size: 16px; }
+        .btn-remove-field { background: var(--danger); color: white; padding: 10px 14px; }
+        .btn-save-note { background: var(--primary); color: white; width: 100%; padding: 10px; }
+        
+        .day-section {
+            background: var(--bg-card);
+            padding: 15px;
+            border-radius: 6px;
+            margin-bottom: 15px;
+            border-left: 5px solid var(--primary);
+            transition: background 0.3s;
+        }
+        .exercise-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px;
+            background: var(--bg-body);
+            margin: 5px 0;
+            border-radius: 4px;
+            transition: background 0.3s;
+        }
+        .exercise-info [contenteditable="true"] {
+            display: inline-block;
+            padding: 2px 6px;
+            background: var(--bg-editable);
+            color: var(--text-main);
+            border-radius: 3px;
+            font-weight: bold;
+            transition: background 0.3s;
+        }
+        .static-text { color: var(--text-sub); margin: 0 4px; }
+        .btn-delete { background: var(--danger); color: white; padding: 5px 10px; font-size: 12px; }
+        .file-actions { margin-top: 15px; display: flex; gap: 10px; }
+        #importFile { display: none; }
+
+        @media (max-width: 900px) {
+            .dashboard-grid { grid-template-columns: 1fr; }
+            .sidebar { order: -1; }
+        }
+
+        /* ==========================================================================
+           🎯 ADVANCED TWO-COLUMN FOCUS PRINT LAYOUT CONFIGURATION
+           ========================================================================== */
+        @media print {
+            /* Clean up screen margins and establish absolute black/white background space */
+            html, body {
+                background: #ffffff !important;
+                color: #000000 !important;
+                margin: 0 !important;
+                padding: 15px !important;
+            }
+
+            /* Strip control structures, forms, motivational quotes and interactive buttons */
+            body > *:not(.dashboard-grid),
+            .header-section,
+            .sidebar > .card:first-child, /* Hide Motivation box */
+            .sidebar .card h3, .sidebar .card p, .sidebar .card textarea, .sidebar .card input, .sidebar .card button, /* Hide Note input mechanics */
+            .main-content > .card:first-child, /* Hide Routine builder form box */
+            .btn-download-pdf, .btn-grid, .btn-delete, p, .notes-history-title {
+                display: none !important;
+            }
+
+            /* Convert screen grid setup into clean, parallel document columns */
+            .dashboard-grid {
+                display: grid !important;
+                grid-template-columns: 1fr 1fr !important; /* Left side schedule, Right side logs */
+                gap: 30px !important;
+                max-width: 100% !important;
+                width: 100% !important;
+                margin: 0 !important;
+                padding: 0 !important;
+            }
+
+            .main-content, .sidebar {
+                width: 100% !important;
+                display: block !important;
+            }
+
+            /* Strip digital containers layouts so ink transfers cleanly onto sheets */
+            .card.output-card, .sidebar .card {
+                box-shadow: none !important;
+                border: none !important;
+                padding: 0 !important;
+                margin: 0 !important;
+                background: transparent !important;
+            }
+
+            .notes-history-container {
+                border-top: none !important;
+                padding-top: 0 !important;
+                max-height: none !important; /* Allow natural expansion without cutting off content */
+                overflow-y: visible !important;
+            }
+
+            /* Custom Workout Display Elements Print Format adjustments */
+            .day-section {
+                border-left: 3px solid #000000 !important;
+                page-break-inside: avoid !important;
+                margin-bottom: 18px !important;
+                background: transparent !important;
+            }
+            .exercise-item {
+                background: transparent !important;
+                border-bottom: 1px dashed #cbd5e1 !important;
+                padding: 6px 0 !important;
+            }
+            .exercise-info [contenteditable="true"] {
+                background: transparent !important;
+                padding: 0 !important;
+                color: #000000 !important;
+            }
+
+            /* Custom Saved Logs Elements Print Format adjustments */
+            .history-item {
+                background: #f8fafc !important; /* Very soft light gray backplate for legibility on paper */
+                border: 1px solid #e2e8f0 !important;
+                padding: 10px !important;
+                page-break-inside: avoid !important;
+                margin-bottom: 12px !important;
+            }
+            .history-title-text {
+                color: #000000 !important;
+                border-bottom: 1px solid #cbd5e1 !important;
+                padding-bottom: 2px !important;
+                margin-bottom: 4px !important;
+            }
+            .btn-delete-note, .static-text {
+                display: none !important;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<div class="dashboard-grid">
+    <!-- Header Controls -->
+    <div class="header-section">
+        <h1>🏋️‍♂️ Solo Leveling Zero</h1>
+        <div class="theme-toggle-container">
+            <span class="switch-label">Night Mode</span>
+            <label class="switch">
+                <input type="checkbox" id="themeCheckbox" onchange="toggleTheme(this.checked)">
+                <span class="slider"></span>
+            </label>
+        </div>
+    </div>
+
+    <!-- MAIN INTERACTIVE SECTION (Column 1) -->
+    <div class="main-content">
+        <!-- Setup Form Card -->
+        <div class="card">
+            <h2>Build Your Routine</h2>
+            <form id="workoutForm">
+                <div class="form-group">
+                    <label for="daySelect">Choose Day:</label>
+                    <select id="daySelect">
+                        <option value="Monday">Monday</option>
+                        <option value="Tuesday">Tuesday</option>
+                        <option value="Wednesday">Wednesday</option>
+                        <option value="Thursday">Thursday</option>
+                        <option value="Friday">Friday</option>
+                        <option value="Saturday">Saturday</option>
+                        <option value="Sunday">Sunday</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label>Exercises:</label>
+                    <div id="dynamicInputsContainer">
+                        <div class="exercise-input-row">
+                            <input type="text" placeholder="Exercise Name (e.g., Bench Press)" required class="input-name">
+                            <input type="number" placeholder="0" min="1" value="3" required class="input-sets">
+                            <span class="row-label">Sets</span>
+                            <input type="text" placeholder="0" value="12" required class="input-reps">
+                            <span class="row-label">Reps</span>
+                            <button type="button" class="btn-remove-field" onclick="removeRow(this)">❌</button>
+                        </div>
+                    </div>
+                </div>
+
+                <button type="button" class="btn-add-field" onclick="addNewInputFields()">➕ Add Exercise</button>
+                <button type="submit" class="btn-submit">💾 Save All to Schedule</button>
+            </form>
+
+            <div class="file-actions">
+                <button class="btn-import" onclick="document.getElementById('importFile').click()" style="width:100%;">📤 Restore Plan From Backup File</button>
+                <input type="file" id="importFile" accept=".json" onchange="importFromJSON(this)">
+            </div>
+        </div>
+
+        <!-- Routine Summary Output Card -->
+        <div class="card output-card">
+            <h2>Your Routine Plan</h2>
+            <p style="text-align:center; font-size:12px; color: var(--text-sub); margin-bottom:15px;">💡 Tip: Click directly on any value box below to change it live before saving!</p>
+            
+            <button class="btn-download-pdf" onclick="downloadAsPDF()">🖨️ Download Plan (PDF / Print)</button>
+            <div class="btn-grid" style="margin-bottom: 20px;">
+                <button class="btn-export" onclick="exportToJSON()">📄 Download JSON Backup File</button>
+                <button class="btn-clear" onclick="clearAllData()">🗑️ Clear All Routine Data</button>
+            </div>
+
+            <div id="routineDisplay"></div>
+        </div>
+    </div>
+
+    <!-- SIDEBAR ASSISTANT PANEL (Column 2) -->
+    <div class="sidebar">
+        <!-- Section A: Live Exercise Motivational Engine -->
+        <div class="card">
+            <h3>⚡ Focus & Motivation</h3>
+            <div class="quote-box">
+                <p id="quoteOutput">"The only bad workout is the one that didn't happen."</p>
+                <span class="quote-author" id="authorOutput">— Unknown</span>
+            </div>
+            <button onclick="generateNewQuote()" style="width: 100%; font-size: 12px; padding: 8px; background: var(--bg-row); color: var(--text-main);">🔄 New Inspiration</button>
+        </div>
+
+        <!-- Section B: Training Notes with Title Field -->
+        <div class="card">
+            <h3>📝 Training Notes</h3>
+            <p style="font-size: 11px; color: var(--text-sub); margin-top: -5px; margin-bottom: 10px;">Track weights, track targets, or save personal training records.</p>
+            
+            <!-- NEW: Note Title Text Input Field Element Row -->
+            <input type="text" id="noteTitleField" class="note-title-input" placeholder="Note Title (e.g., Leg Day PRs)">
+            <textarea id="notesArea" placeholder="Write your training note specifics here..."></textarea>
+            <button class="btn-save-note" onclick="saveCurrentNote()">💾 Save Note</button>
+            
+            <!-- Dynamic Note Log Output Display -->
+            <div class="notes-history-container">
+                <div class="notes-history-title">📚 Saved Logs History</div>
+                <div id="notesHistoryDisplay"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    let workoutData = JSON.parse(localStorage.getItem('workoutData')) || {
+        Monday: [], Tuesday: [], Wednesday: [], Thursday: [], Friday: [], Saturday: [], Sunday: []
+    };
+    
+    let savedNotesList = JSON.parse(localStorage.getItem('savedNotesList')) || [];
+    
+    const currentTheme = localStorage.getItem('theme') || 'light';
+    document.documentElement.setAttribute('data-theme', currentTheme);
+    if (currentTheme === 'dark') document.getElementById('themeCheckbox').checked = true;
+
+    const motivationLibrary = [
+        { text: "The only bad workout is the one that didn't happen.", author: "Unknown" },
+        { text: "Your body can stand almost anything. It's your mind that you have to convince.", author: "Unknown" },
+        { text: "Success isn't always about greatness. It's about consistency.", author: "Dwayne Johnson" },
+        { text: "Action is the foundational key to all success.", author: "Pablo Picasso" },
+        { text: "What hurts today makes you stronger tomorrow.", author: "Jay Cutler" },
+        { text: "Discipline is doing what needs to be done, even if you don't want to.", author: "Unknown" },
+        { text: "Clear your mind of can't.", author: "Samuel Johnson" }
+    ];
+
+    const form = document.getElementById('workoutForm');
+    const display = document.getElementById('routineDisplay');
+    const container = document.getElementById('dynamicInputsContainer');
+    const notesHistoryDisplay = document.getElementById('notesHistoryDisplay');
+
+    // NEW UPDATE: Compiles the Title value alongside notes content array items
+    function saveCurrentNote() {
+        const titleField = document.getElementById('noteTitleField');
+        const textarea = document.getElementById('notesArea');
+        
+        const noteTitle = titleField.value.trim() || "Untitled Note";
+        const noteText = textarea.value.trim();
+        
+        if (!noteText) {
+            alert("Please type some text before saving your note.");
+            return;
+        }
+
+        const dateOptions = { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' };
+        const timestamp = new Date().toLocaleDateString('en-US', dateOptions);
+
+        const newNoteItem = {
+            id: Date.now() + Math.random(),
+            time: timestamp,
+            title: noteTitle,
+            text: noteText
+        };
+
+        savedNotesList.unshift(newNoteItem);
+        localStorage.setItem('savedNotesList', JSON.stringify(savedNotesList));
+        
+        // Reset entry layout boxes
+        titleField.value = '';
+        textarea.value = '';
+        renderNotesHistory();
+    }
+
+    function renderNotesHistory() {
+        notesHistoryDisplay.innerHTML = '';
+        if (savedNotesList.length === 0) {
+            notesHistoryDisplay.innerHTML = '<p style="text-align:center; font-size:11px; color:var(--text-sub); font-style:italic;">No saved notes found.</p>';
+            return;
+        }
+
+        savedNotesList.forEach(note => {
+            const div = document.createElement('div');
+            div.className = 'history-item';
+            div.innerHTML = `
+                <span class="history-time">📅 ${note.time}</span>
+                <div class="history-title-text">${escapeHTML(note.title)}</div>
+                <div class="history-text">${escapeHTML(note.text)}</div>
+                <span class="btn-delete-note" onclick="deleteNoteItem(${note.id})">❌</span>
+            `;
+            notesHistoryDisplay.appendChild(div);
+        });
+    }
+
+    function deleteNoteItem(id) {
+        savedNotesList = savedNotesList.filter(note => note.id !== id);
+        localStorage.setItem('savedNotesList', JSON.stringify(savedNotesList));
+        renderNotesHistory();
+    }
+
+    function escapeHTML(str) {
+        return str.replace(/[&<>'"]/g, 
+            tag => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[tag] || tag)
+        );
+    }
+
+    function generateNewQuote() {
+        const index = Math.floor(Math.random() * motivationLibrary.length);
+        document.getElementById('quoteOutput').innerText = `"${motivationLibrary[index].text}"`;
+        document.getElementById('authorOutput').innerText = `— ${motivationLibrary[index].author}`;
+    }
+
+    function toggleTheme(isDark) {
+        const theme = isDark ? 'dark' : 'light';
+        document.documentElement.setAttribute('data-theme', theme);
+        localStorage.setItem('theme', theme);
+    }
+
+    function addNewInputFields() {
+        const newRow = document.createElement('div');
+        newRow.className = 'exercise-input-row';
+        newRow.innerHTML = `
+            <input type="text" placeholder="Exercise Name" required class="input-name">
+            <input type="number" placeholder="0" min="1" value="3" required class="input-sets">
+            <span class="row-label">Sets</span>
+            <input type="text" placeholder="0" value="12" required class="input-reps">
+            <span class="row-label">Reps</span>
+            <button type="button" class="btn-remove-field" onclick="removeRow(this)">❌</button>
+        `;
+        container.appendChild(newRow);
+    }
+
+    function removeRow(button) {
+        const rows = container.getElementsByClassName('exercise-input-row');
+        if (rows.length > 1) {
+            button.parentElement.remove();
+        } else {
+            alert("You must include at least one exercise entry field.");
+        }
+    }
+
+    form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const day = document.getElementById('daySelect').value;
+        const rows = container.getElementsByClassName('exercise-input-row');
+        
+        Array.from(rows).forEach((row, index) => {
+            const name = row.querySelector('.input-name').value.trim();
+            const sets = row.querySelector('.input-sets').value;
+            const reps = row.querySelector('.input-reps').value.trim();
+
+            if (name) {
+                const newExercise = {
+                    id: Date.now() + index + Math.random(),
+                    name: name,
+                    sets: sets,
+                    reps: reps
+                };
+                workoutData[day].push(newExercise);
+            }
+        });
+        
+        saveAndRender();
+        
+        container.innerHTML = `
+            <div class="exercise-input-row">
+                <input type="text" placeholder="Exercise Name (e.g., Bench Press)" required class="input-name">
+                <input type="number" placeholder="0" min="1" value="3" required class="input-sets">
+                <span class="row-label">Sets</span>
+                <input type="text" placeholder="0" value="12" required class="input-reps">
+                <span class="row-label">Reps</span>
+                <button type="button" class="btn-remove-field" onclick="removeRow(this)">❌</button>
+            </div>
+        `;
+        document.getElementById('daySelect').value = day;
+    });
+
+    function renderSchedule() {
+        display.innerHTML = '';
+        let hasData = false;
+
+        for (const day in workoutData) {
+            if (workoutData[day].length > 0) {
+                hasData = true;
+                const dayDiv = document.createElement('div');
+                dayDiv.className = 'day-section';
+                dayDiv.innerHTML = `<h3>📅 ${day}</h3>`;
+
+                workoutData[day].forEach((ex) => {
+                    const exDiv = document.createElement('div');
+                    exDiv.className = 'exercise-item';
+                    exDiv.innerHTML = `
+                        <div class="exercise-info">
+                            <strong contenteditable="true" onblur="updateInline('${day}', ${ex.id}, 'name', this.innerText)">${ex.name}</strong> 
+                            <span class="static-text">—</span> 
+                            <span contenteditable="true" onblur="updateInline('${day}', ${ex.id}, 'sets', this.innerText)">${ex.sets}</span> 
+                            <span class="static-text">Sets</span> 
+                            <span class="static-text">x</span> 
+                            <span contenteditable="true" onblur="updateInline('${day}', ${ex.id}, 'reps', this.innerText)">${ex.reps}</span> 
+                            <span class="static-text">Reps</span>
+                        </div>
+                        <button class="btn-delete" onclick="deleteExercise('${day}', ${ex.id})">❌ Remove</button>
+                    `;
+                    dayDiv.appendChild(exDiv);
+                });
+                display.appendChild(dayDiv);
+            }
+        }
+        if (!hasData) {
+            display.innerHTML = '<p style="text-align:center; color: var(--text-sub);">No exercises added yet. Build your plan using the fields above!</p>';
+        }
+    }
+
+    function updateInline(day, id, field, value) {
+        const item = workoutData[day].find(ex => ex.id === id);
+        if (item) {
+            item[field] = value.trim();
+            localStorage.setItem('workoutData', JSON.stringify(workoutData));
+        }
+    }
+
+    function deleteExercise(day, id) {
+        workoutData[day] = workoutData[day].filter(ex => ex.id !== id);
+        saveAndRender();
+    }
+
+    function clearAllData() {
+        if(confirm("Are you sure you want to permanently delete your entire workout plan?")) {
+            workoutData = { Monday: [], Tuesday: [], Wednesday: [], Thursday: [], Friday: [], Saturday: [], Sunday: [] };
+            saveAndRender();
+        }
+    }
+
+    function downloadAsPDF() { window.print(); }
+
+    function exportToJSON() {
+        const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(workoutData));
+        const downloadAnchor = document.createElement('a');
+        downloadAnchor.setAttribute("href", dataStr);
+        downloadAnchor.setAttribute("download", "workout_backup_plan.json");
+        document.body.appendChild(downloadAnchor);
+        downloadAnchor.click();
+        downloadAnchor.remove();
+    }
+
+    function importFromJSON(input) {
+        const file = input.files;
+        if (file) {
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const parsed = JSON.parse(e.target.result);
+                    if (parsed.Monday && parsed.Sunday) {
+                        workoutData = parsed;
+                        saveAndRender();
+                        alert("Workout plan successfully restored!");
+                    } else { alert("Invalid file structure."); }
+                } catch (err) { alert("Failed to read backup file."); }
+            };
+            reader.readAsText(file);
+        }
+    }
+
+    function saveAndRender() {
+        localStorage.setItem('workoutData', JSON.stringify(workoutData));
+        renderSchedule();
+    }
+
+    renderSchedule();
+    renderNotesHistory();
+    generateNewQuote();
+</script>
+
+</body>
+</html>
